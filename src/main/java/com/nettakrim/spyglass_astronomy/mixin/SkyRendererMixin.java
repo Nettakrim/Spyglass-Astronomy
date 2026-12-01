@@ -36,6 +36,8 @@ public class SkyRendererMixin {
 
     @Inject(method = "close", at = @At("HEAD"))
     private void closeBuffers(CallbackInfo ci) {
-        SpyglassAstronomyClient.spaceRenderingManager.close();
+        if (SpyglassAstronomyClient.spaceRenderingManager != null) {
+            SpyglassAstronomyClient.spaceRenderingManager.close();
+        }
     }
 }
