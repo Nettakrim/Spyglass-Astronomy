@@ -12,6 +12,7 @@ import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import net.hollowed.cosmos.Cosmos;
 import net.hollowed.cosmos.config.CosmosConfig;
+import net.hollowed.cosmos.renderer.CosmosStarRendering;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.player.LocalPlayer;
@@ -379,9 +380,7 @@ public class SpaceRenderingManager {
                 if (SpyglassAstronomyClient.cosmosIsActive) {
                     // the brightness multiplier ends up accounting for the double multiplication of visibility such that the brightness matches quite closely to sga
                     starModulator = new Vector4f( starVisibility * colorScale * CosmosConfig.brightnessMultiplier, CosmosConfig.twinkleFrequency.getFirst().floatValue(), CosmosConfig.twinkleFrequency.get(1).floatValue(), time);
-                    // TODO: update cosmos
-                    //starPipeline = CosmosStarRendering.COSMOS_STARS;
-                    starPipeline = null;
+                    starPipeline = CosmosStarRendering.COSMOS_STARS;
                 } else {
                     starModulator = defaultModulator;
                     starPipeline = objectsPipeline;
