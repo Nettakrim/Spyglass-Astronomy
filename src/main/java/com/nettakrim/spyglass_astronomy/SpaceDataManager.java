@@ -373,7 +373,7 @@ public class SpaceDataManager {
     }
 
     public void setStarCount(int starCount) {
-        this.starCount = Mth.clamp(starCount,0,32768);
+        this.starCount = Math.clamp(starCount,0,32768);
     }
 
     public int getStarCount() {

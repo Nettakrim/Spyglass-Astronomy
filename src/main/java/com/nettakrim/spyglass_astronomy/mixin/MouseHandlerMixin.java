@@ -37,7 +37,7 @@ public class MouseHandlerMixin {
     private boolean onMouseScroll(Inventory instance, int selected, @Local(name = "wheel") int wheel){
         LocalPlayer player = SpyglassAstronomyClient.client.player;
         if(player != null && player.isScoping()){
-            SpyglassAstronomyClient.zoom = Mth.clamp(SpyglassAstronomyClient.zoom - (float) wheel, -10, 10);
+            SpyglassAstronomyClient.zoom = Math.clamp(SpyglassAstronomyClient.zoom - (float) wheel, -10, 10);
             return false;
         }
         return true;

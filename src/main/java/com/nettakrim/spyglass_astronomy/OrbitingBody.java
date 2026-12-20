@@ -89,7 +89,7 @@ public class OrbitingBody {
             axis2 = new Vector3f(axis1);
             axis2.rotate(Axis.of(position).rotationDegrees(90));
         
-            float sizeScale = Mth.clamp(
+            float sizeScale = Math.clamp(
                 (size/visibilityScale)*3,
             0.25f,1.5f);
 

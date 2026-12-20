@@ -121,7 +121,7 @@ public class StarLine {
         if (vertexA1 == null) calculateVertices();
         float drawingMultipler = 1;
         if (starBIndex == -1) {
-            drawingMultipler = Mth.clamp((20000f-getSquaredLength())/5000f, 0f, 1f);
+            drawingMultipler = Math.clamp((20000f-getSquaredLength())/5000f, 0f, 1f);
         }
         
         int ar = starAColor[0];

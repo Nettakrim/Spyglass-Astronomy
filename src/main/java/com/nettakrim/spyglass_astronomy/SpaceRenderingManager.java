@@ -1,28 +1,27 @@
 package com.nettakrim.spyglass_astronomy;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
 import net.hollowed.cosmos.Cosmos;
 import net.hollowed.cosmos.config.CosmosConfig;
-import net.hollowed.cosmos.renderer.CosmosStarRendering;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.player.LocalPlayer;
 
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.data.AtlasIds;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import com.mojang.math.Axis;
 
 import org.joml.Matrix4f;
@@ -39,8 +38,6 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Scanner;
-
-import static net.minecraft.client.renderer.RenderPipelines.GLOBALS_SNIPPET;
 
 public class SpaceRenderingManager {
     private int ticks = 0;
@@ -78,7 +75,7 @@ public class SpaceRenderingManager {
 
     private long lastTime = -200;
 
-    private static final RenderPipeline objectsPipeline = RenderPipelines.register(RenderPipeline.builder(GLOBALS_SNIPPET)
+    private static final RenderPipeline objectsPipeline = RenderPipeline.builder(RenderPipelines.GLOBALS_SNIPPET)
             .withBindGroupLayout(BindGroupLayouts.PROJECTION)
             .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
             .withLocation(Identifier.fromNamespaceAndPath(SpyglassAstronomyClient.MODID, "pipeline/sga_objects"))
@@ -87,7 +84,7 @@ public class SpaceRenderingManager {
             .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
             .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .withColorTargetState(new ColorTargetState(BlendFunction.OVERLAY))
-            .build());
+            .build();
 
     public SpaceRenderingManager() {
         storagePath = SpyglassAstronomyClient.client.gameDirectory.toPath().resolve(".spyglass_astronomy");
@@ -382,7 +379,9 @@ public class SpaceRenderingManager {
                 if (SpyglassAstronomyClient.cosmosIsActive) {
                     // the brightness multiplier ends up accounting for the double multiplication of visibility such that the brightness matches quite closely to sga
                     starModulator = new Vector4f( starVisibility * colorScale * CosmosConfig.brightnessMultiplier, CosmosConfig.twinkleFrequency.getFirst().floatValue(), CosmosConfig.twinkleFrequency.get(1).floatValue(), time);
-                    starPipeline = CosmosStarRendering.COSMOS_STARS;
+                    // TODO: update cosmos
+                    //starPipeline = CosmosStarRendering.COSMOS_STARS;
+                    starPipeline = null;
                 } else {
                     starModulator = defaultModulator;
                     starPipeline = objectsPipeline;
@@ -390,11 +389,12 @@ public class SpaceRenderingManager {
 
                 GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(modelViewStack), starModulator);
 
-                renderPass.setPipeline(RenderSystem.getCompiledPipeline(starPipeline));
+                renderPass.setPipeline(RenderSystem.getCompiledPipeline(starPipeline, renderPass.activeSubpass()));
                 RenderSystem.bindDefaultUniforms(renderPass);
                 renderPass.setUniform("DynamicTransforms", dynamicTransforms);
                 if (SpyglassAstronomyClient.cosmosIsActive) {
-                    renderPass.setUniform("Sampler0", celestialsAtlas.getTextureView(), celestialsAtlas.getSampler());
+                    TextureResources textureResources = celestialsAtlas.getTexture();
+                    renderPass.setUniform("Sampler0", textureResources.textureView(), textureResources.sampler());
                 }
 
                 draw(renderPass, starsBuffer, starsCount);
@@ -403,7 +403,7 @@ public class SpaceRenderingManager {
             if (constellationsVisible) {
                 GpuBufferSlice dynamicTransforms = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(modelViewStack), defaultModulator);
 
-                renderPass.setPipeline(RenderSystem.getCompiledPipeline(objectsPipeline));
+                renderPass.setPipeline(RenderSystem.getCompiledPipeline(objectsPipeline, renderPass.activeSubpass()));
                 RenderSystem.bindDefaultUniforms(renderPass);
                 renderPass.setUniform("DynamicTransforms", dynamicTransforms);
 
@@ -426,7 +426,7 @@ public class SpaceRenderingManager {
 
             GpuBufferSlice gpuBufferSlice = RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(modelViewStack), defaultModulator);
 
-            renderPass.setPipeline(RenderSystem.getCompiledPipeline(objectsPipeline));
+            renderPass.setPipeline(RenderSystem.getCompiledPipeline(objectsPipeline, renderPass.activeSubpass()));
             RenderSystem.bindDefaultUniforms(renderPass);
             renderPass.setUniform("DynamicTransforms", gpuBufferSlice);
 
@@ -455,7 +455,7 @@ public class SpaceRenderingManager {
     }
 
     public static void updateHeightScale() {
-        heightScale = Mth.clamp((SpyglassAstronomyClient.getHeight()-32f)/256f, 0f, 1f);
+        heightScale = Math.clamp((SpyglassAstronomyClient.getHeight()-32f)/256f, 0f, 1f);
     }
 
     public static float getHeightScale() {
