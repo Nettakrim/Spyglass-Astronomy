@@ -5,7 +5,6 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 import com.nettakrim.spyglass_astronomy.SpaceDataManager;
 import com.nettakrim.spyglass_astronomy.SpyglassAstronomyClient;
-import com.nettakrim.spyglass_astronomy.mixin.BiomeManagerAccessor;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 
@@ -78,7 +77,7 @@ public class SeedCommand {
     }
 
     private static int resetStarSeed(CommandContext<FabricClientCommandSource> context) {
-        return setStarSeed(((BiomeManagerAccessor)SpyglassAstronomyClient.world.getBiomeManager()).getBiomeZoomSeed());
+        return setStarSeed(SpyglassAstronomyClient.spaceDataManager.getDefaultSeed());
     }
 
     private static int queryStarSeed(CommandContext<FabricClientCommandSource> context) {
@@ -102,7 +101,7 @@ public class SeedCommand {
     }
 
     private static int resetPlanetSeed(CommandContext<FabricClientCommandSource> context) {
-        return setPlanetSeed(((BiomeManagerAccessor)SpyglassAstronomyClient.world.getBiomeManager()).getBiomeZoomSeed());
+        return setPlanetSeed(SpyglassAstronomyClient.spaceDataManager.getDefaultSeed());
     }
 
 

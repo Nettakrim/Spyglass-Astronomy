@@ -9,8 +9,7 @@ import java.nio.file.Path;
 import java.util.*;
 import java.util.Base64.Decoder;
 import java.util.Base64.Encoder;
-
-import com.nettakrim.spyglass_astronomy.mixin.BiomeManagerAccessor;
+import java.util.stream.Stream;
 
 import com.nettakrim.spyglass_astronomy.mixin.ClientLevelAccessor;
 import net.minecraft.client.Minecraft;
@@ -18,7 +17,6 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.server.IntegratedServer;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.storage.LevelResource;
 
 public class SpaceDataManager {
@@ -40,14 +38,13 @@ public class SpaceDataManager {
     private int changesMade;
 
     public SpaceDataManager(ClientLevel world) {
-        //https://github.com/Johni0702/bobby/blob/d2024a2d63c63d0bccf2eafcab17dd7bf9d26710/src/main/java/de/johni0702/minecraft/bobby/FakeChunkManager.java#L86
-        seedHash = ((BiomeManagerAccessor)world.getBiomeManager()).getBiomeZoomSeed();
-
         Optional<Path> localPath = getLocalStorage();
         this.isWorldFolder = localPath.isPresent();
         storagePath = localPath.orElse(getGlobalStorage(world));
 
-        String fileName = storagePath + "/" + seedHash + ".txt";
+        seedHash = longHash(getCurrentWorldOrServerName(world));
+
+        String fileName = storagePath + "/data.txt";
         data = new File(fileName);
 
         tryMigrateOldData();
@@ -73,21 +70,70 @@ public class SpaceDataManager {
         );
     }
 
-    public void tryMigrateOldData() {
+    private void tryMigrateOldData() {
         if (data.exists()) return;
 
-        Path oldFile = getGlobalStorage(null).resolve(data.getName());
+        // 1.0.12 -> 1.0.13 moved data to world folders (1.21)
+        // 1.0.28 -> 1.1.0 moved from separate seeds to a single data.txt (26.4)
 
-        if (Files.exists(oldFile)) {
-            try {
-                Files.createDirectories(storagePath);
-                Files.copy(oldFile, data.toPath());
-                SpyglassAstronomyClient.LOGGER.info(isWorldFolder ? "Migrated old astronomy data into the world's folder." : "Migrated old astronomy data to the correct server folder.");
+        // i think the move to world folders also fixed some edge cases where i think local servers would get put in unknown/
+        // but the removal of biome seeds means this cant be recovered as reliably, it should be fine for most players though
+
+        try {
+            if (!tryMigrateBest(storagePath, false)) {
+                // migrate from old location
+                tryMigrateBest(getGlobalStorage(null), true);
             }
-            catch (IOException e){
-                SpyglassAstronomyClient.LOGGER.error("Failed to migrate old data:", e);
+        } catch (IOException e) {
+            SpyglassAstronomyClient.LOGGER.error("Failed to migrate old data:", e);
+        }
+    }
+
+    private boolean tryMigrateBest(Path directory, boolean isOld) throws IOException {
+        if (!directory.toFile().exists()) {
+            return false;
+        }
+
+        Path best = null;
+
+        try (Stream<Path> stream = Files.list(directory)) {
+            List<Path> files = stream.toList();
+            int count = files.size();
+            if (count == 1) {
+                best = files.getFirst();
+            } else if (count > 1) {
+                // find the file with the most progress, by checking line count
+                SpyglassAstronomyClient.LOGGER.info("Multiple candidates to migrate, finding longest...");
+                int bestLength = 0;
+                for (Path path : files) {
+                    int currentLength = 0;
+                    Scanner scanner = new Scanner(path);
+                    while (scanner.hasNextLine()) {
+                        scanner.nextLine();
+                        currentLength++;
+                    }
+                    if (currentLength > bestLength) {
+                        bestLength = currentLength;
+                        best = path;
+                    }
+                }
             }
         }
+
+        if (best == null) {
+            return false;
+        }
+
+        try {
+            Files.createDirectories(storagePath);
+            Files.copy(best, data.toPath());
+            SpyglassAstronomyClient.LOGGER.info(isWorldFolder ? (isOld ? "Migrated old astronomy data into the world's folder." : "Migrated best progress into new file") : "Migrated old astronomy data to the correct server folder.");
+        }
+        catch (IOException e){
+            SpyglassAstronomyClient.LOGGER.error("Failed to migrate old data:", e);
+        }
+
+        return true;
     }
 
     public void loadDataFromFile() {
@@ -408,4 +454,20 @@ public class SpaceDataManager {
     public record StarData (int index, String name) {}
 
     public record OrbitingBodyData (int index, String name) {}
+
+    // 26.4 made biome seeds no longer accessible on client, so it needs to be gotten from the world/server name instead
+    private static long longHash(String s) {
+        // String.hashCode returns an int, this is a similar algorithm, but it returns a long
+        long hash = 0;
+        for (int i = 0; i < s.length(); i++) {
+            hash*=0x5DEECE66DL;
+            hash+=s.charAt(i);
+        }
+        return hash;
+    }
+
+    public long getDefaultSeed() {
+        // originally used https://github.com/Johni0702/bobby/blob/d2024a2d63c63d0bccf2eafcab17dd7bf9d26710/src/main/java/de/johni0702/minecraft/bobby/FakeChunkManager.java#L86
+        return seedHash;
+    }
 }
